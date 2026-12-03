@@ -1,0 +1,39 @@
+---
+# ==============================================================================
+# Playbook principal - Proyecto CIMSI
+# Se ejecuta EN EL NODO 1. El propio Nodo 1 usa ansible_connection=local.
+# Orden: base común -> PostgreSQL -> Backend -> Réplica -> Gateway.
+# El Nodo 5 queda preparado con el rol common; su suite de QA se integra
+# desde la rama de frontend/QA cuando esté disponible.
+# ==============================================================================
+
+- name: 1. Preparación base de los cinco nodos
+  hosts: cluster_nodes
+  become: true
+  gather_facts: true
+  roles:
+    - common
+
+- name: 2. Persistencia PostgreSQL en el Nodo 3
+  hosts: persistencia
+  become: true
+  roles:
+    - database
+
+- name: 3. Microservicios FastAPI en el Nodo 2
+  hosts: backend
+  become: true
+  roles:
+    - backend
+
+- name: 4. Nodo réplica de Feedback en el Nodo 4
+  hosts: replica
+  become: true
+  roles:
+    - replica
+
+- name: 5. Gateway Nginx y frontend React en el Nodo 1
+  hosts: gateway
+  become: true
+  roles:
+    - gateway

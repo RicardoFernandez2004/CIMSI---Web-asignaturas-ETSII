@@ -1,0 +1,69 @@
+user www-data;
+worker_processes auto;
+pid /run/nginx.pid;
+
+# ==============================================================================
+# Configuración Nginx - Proyecto CIMSI
+# Generada por Ansible en el Nodo 1 (gateway)
+# ==============================================================================
+
+events {
+    worker_connections 1024;
+}
+
+http {
+    include       /etc/nginx/mime.types;
+    default_type  application/octet-stream;
+    sendfile      on;
+    keepalive_timeout 65;
+    client_max_body_size 10m;
+
+    upstream feedback_backend {
+        server {{ backend_ip }}:{{ feedback_port }} max_fails=3 fail_timeout=10s;
+        server {{ replica_ip }}:{{ feedback_port }} max_fails=3 fail_timeout=10s;
+    }
+
+    server {
+        listen 80 default_server;
+        server_name _;
+
+        root /var/www/html;
+        index index.html;
+
+        # SPA React: las rutas internas se resuelven con index.html
+        location / {
+            try_files $uri $uri/ /index.html;
+        }
+
+        # Auth: se conserva el prefijo /api/auth al reenviar
+        location /api/auth/ {
+            proxy_pass http://{{ backend_ip }}:{{ auth_port }};
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+        }
+
+        # Academic: se conserva el prefijo /api/academic al reenviar
+        location /api/academic/ {
+            proxy_pass http://{{ backend_ip }}:{{ academic_port }};
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+        }
+
+        # Feedback: balanceo entre Nodo 2 y Nodo 4
+        location /api/feedback/ {
+            proxy_pass http://feedback_backend;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+
+            proxy_connect_timeout 3s;
+            proxy_read_timeout 10s;
+            proxy_next_upstream error timeout http_500 http_502 http_503 http_504;
+        }
+    }
+}

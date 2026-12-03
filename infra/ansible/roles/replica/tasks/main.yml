@@ -1,0 +1,24 @@
+---
+- name: Generar el fichero .env del nodo réplica
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ project_dir }}/infra/.env"
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Desplegar el microservicio de Feedback en el Nodo 4
+  ansible.builtin.command:
+    cmd: docker compose --profile backend up -d --build feedback-service
+    chdir: "{{ project_dir }}/infra"
+  changed_when: false
+
+# El backend de esta rama no expone /health; /docs lo sirve FastAPI por defecto.
+- name: Esperar a que la réplica de Feedback responda
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ feedback_port }}/docs"
+    status_code: 200
+  register: replica_health
+  retries: 30
+  delay: 3
+  until: replica_health.status | default(0) == 200

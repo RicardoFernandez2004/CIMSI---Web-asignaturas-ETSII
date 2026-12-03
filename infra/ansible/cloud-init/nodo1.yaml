@@ -1,0 +1,55 @@
+#cloud-config
+# ==============================================================================
+# Cloud-init del Nodo 1 (gateway + controlador Ansible)
+# Sustituye los valores entre <...> antes de adjuntarlo en Proxmox.
+# ==============================================================================
+hostname: nodo1
+manage_etc_hosts: true
+ssh_pwauth: false
+disable_root: true
+
+users:
+  - default
+  - name: cimsi
+    groups: [sudo]
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    shell: /bin/bash
+    ssh_authorized_keys:
+      - <CLAVE_PUBLICA_ADMIN>
+
+package_update: true
+packages:
+  - git
+  - rsync
+  - python3
+  - python3-venv
+  - python3-pip
+  - curl
+  - jq
+  - openssl
+  - openssh-client
+  - qemu-guest-agent
+
+write_files:
+  - path: /etc/cimsi/deploy_key
+    owner: root:root
+    permissions: '0600'
+    content: |
+      <CLAVE_PRIVADA_DEPLOY_ED25519>
+  - path: /etc/cimsi/LEEME.txt
+    owner: root:root
+    permissions: '0644'
+    content: |
+      La clave /etc/cimsi/deploy_key debe ser la clave privada cuya clave
+      pública está autorizada en los Nodos 2, 3, 4 y 5.
+      Si el fichero contiene el marcador <CLAVE_PRIVADA_DEPLOY_ED25519>,
+      sustitúyelo antes de arrancar la máquina.
+
+runcmd:
+  - systemctl enable --now qemu-guest-agent
+  - mkdir -p /opt
+  - git clone --branch main https://github.com/RicardoFernandez2004/CIMSI---Web-asignaturas-ETSII.git /opt/cimsi || true
+  - chmod +x /opt/cimsi/infra/ansible/bootstrap-nodo1.sh
+  - /opt/cimsi/infra/ansible/bootstrap-nodo1.sh
+
+final_message: "Nodo 1 preparado. El despliegue continúa en /var/log/cimsi-bootstrap.log"

@@ -1,0 +1,177 @@
+---
+- name: Comprobar que se han proporcionado los secretos
+  ansible.builtin.assert:
+    that:
+      - secret_key != 'CHANGE_ME_SECRET_KEY'
+      - postgres_password != 'CHANGE_ME_POSTGRES_PASSWORD'
+    fail_msg: >-
+      Faltan los secretos. Ejecuta bootstrap-nodo1.sh o pasa
+      -e @/etc/cimsi/secrets.yml al playbook.
+
+- name: Actualizar la caché de paquetes
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Instalar paquetes base
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - curl
+      - docker.io
+      - git
+      - openssh-server
+      - python3
+      - python3-docker
+      - rsync
+      - ufw
+    state: present
+
+- name: Intentar instalar Docker Compose v2 desde apt
+  ansible.builtin.apt:
+    name: docker-compose-v2
+    state: present
+  failed_when: false
+
+- name: Comprobar si Docker Compose v2 está disponible
+  ansible.builtin.command:
+    cmd: docker compose version
+  register: common_compose_check
+  changed_when: false
+  failed_when: false
+
+- name: Crear el directorio de plugins de Docker
+  ansible.builtin.file:
+    path: /usr/local/lib/docker/cli-plugins
+    state: directory
+    mode: "0755"
+  when: common_compose_check.rc != 0
+
+- name: Descargar Docker Compose v2 si el paquete no está disponible
+  ansible.builtin.get_url:
+    url: "https://github.com/docker/compose/releases/latest/download/docker-compose-linux-{{ ansible_architecture }}"
+    dest: /usr/local/lib/docker/cli-plugins/docker-compose
+    mode: "0755"
+  when: common_compose_check.rc != 0
+
+- name: Asegurar que Docker está activo y habilitado
+  ansible.builtin.systemd:
+    name: docker
+    enabled: true
+    state: started
+
+- name: Crear el usuario de despliegue si no existe
+  ansible.builtin.user:
+    name: "{{ deploy_user }}"
+    shell: /bin/bash
+    create_home: true
+
+- name: Añadir el usuario de despliegue al grupo docker
+  ansible.builtin.user:
+    name: "{{ deploy_user }}"
+    groups: docker
+    append: true
+
+- name: Crear el directorio del proyecto
+  ansible.builtin.file:
+    path: "{{ project_dir }}"
+    state: directory
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_user }}"
+    mode: "0755"
+
+- name: Comprobar que el repositorio existe en el controlador
+  ansible.builtin.stat:
+    path: "{{ project_dir }}/.git"
+  register: common_repo
+  when: inventory_hostname == 'mv1'
+  become: false
+
+- name: Fallar si el repositorio no está clonado en el Nodo 1
+  ansible.builtin.fail:
+    msg: >-
+      No existe {{ project_dir }}/.git en el Nodo 1.
+      Ejecuta infra/ansible/bootstrap-nodo1.sh antes del playbook.
+  when:
+    - inventory_hostname == 'mv1'
+    - not common_repo.stat.exists
+
+- name: Sincronizar el repositorio en los nodos gestionados
+  ansible.posix.synchronize:
+    src: "{{ project_dir }}/"
+    dest: "{{ project_dir }}/"
+    rsync_opts:
+      - "--exclude=.git"
+      - "--exclude=node_modules"
+      - "--exclude=frontend/dist"
+      - "--exclude=qa/node_modules"
+      - "--exclude=qa/test-results"
+      - "--exclude=qa/playwright-report"
+      - "--exclude=artifacts"
+      - "--exclude=.env"
+      - "--exclude=secrets.yml"
+  when: inventory_hostname != 'mv1'
+
+- name: Configurar política por defecto de UFW (entrante)
+  community.general.ufw:
+    direction: incoming
+    policy: deny
+
+- name: Configurar política por defecto de UFW (saliente)
+  community.general.ufw:
+    direction: outgoing
+    policy: allow
+
+- name: Permitir SSH al Nodo 1 desde la subred interna
+  community.general.ufw:
+    rule: allow
+    port: "22"
+    proto: tcp
+    from_ip: "192.168.120.0/24"
+  when: inventory_hostname == 'mv1'
+
+- name: Permitir SSH desde el Nodo 1 al resto de nodos
+  community.general.ufw:
+    rule: allow
+    port: "22"
+    proto: tcp
+    from_ip: "{{ gateway_ip }}"
+  when: inventory_hostname != 'mv1'
+
+- name: Permitir HTTP y HTTPS en el Nodo 1
+  community.general.ufw:
+    rule: allow
+    port: "{{ item }}"
+    proto: tcp
+  loop:
+    - "80"
+    - "443"
+  when: inventory_hostname == 'mv1'
+
+- name: Permitir los puertos de los microservicios desde el Nodo 1
+  community.general.ufw:
+    rule: allow
+    port: "8001:8003"
+    proto: tcp
+    from_ip: "{{ gateway_ip }}"
+  when: inventory_hostname in ['mv2', 'mv4']
+
+- name: Permitir PostgreSQL desde el Nodo 2
+  community.general.ufw:
+    rule: allow
+    port: "5432:5434"
+    proto: tcp
+    from_ip: "{{ backend_ip }}"
+  when: inventory_hostname == 'mv3'
+
+- name: Permitir PostgreSQL desde el Nodo 4
+  community.general.ufw:
+    rule: allow
+    port: "5432:5434"
+    proto: tcp
+    from_ip: "{{ replica_ip }}"
+  when: inventory_hostname == 'mv3'
+
+- name: Activar UFW
+  community.general.ufw:
+    state: enabled
