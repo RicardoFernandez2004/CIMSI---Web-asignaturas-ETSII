@@ -1,0 +1,44 @@
+---
+# ==============================================================================
+# Variables comunes del clúster CIMSI
+# Los secretos NO se guardan aquí. bootstrap-nodo1.sh genera /etc/cimsi/secrets.yml
+# y el playbook se ejecuta con: -e @/etc/cimsi/secrets.yml
+# ==============================================================================
+
+project_dir: /opt/cimsi
+repo_url: "https://github.com/RicardoFernandez2004/CIMSI---Web-asignaturas-ETSII.git"
+repo_branch: main
+deploy_user: cimsi
+
+# Direcciones de la subred 192.168.120.0/24
+gateway_ip: 192.168.120.54
+backend_ip: 192.168.120.58
+persistence_ip: 192.168.120.62
+replica_ip: 192.168.120.66
+qa_ip: 192.168.120.70
+
+# Puertos de los servicios
+gateway_port: 80
+auth_port: 8001
+academic_port: 8002
+feedback_port: 8003
+
+# Bases de datos
+db_user: cimsi_user
+auth_db_name: auth_db
+academic_db_name: academic_db
+feedback_db_name: feedback_db
+
+# Puerto interno de PostgreSQL en todos los contenedores
+auth_db_internal_port: 5432
+academic_db_internal_port: 5432
+feedback_db_internal_port: 5432
+
+# Puertos publicados en el Nodo 3
+auth_db_external_port: 5432
+academic_db_external_port: 5433
+feedback_db_external_port: 5434
+
+# Secretos: se sobrescriben con -e @/etc/cimsi/secrets.yml
+secret_key: "{{ lookup('env', 'CIMSI_SECRET_KEY') | default('CHANGE_ME_SECRET_KEY', true) }}"
+postgres_password: "{{ lookup('env', 'CIMSI_POSTGRES_PASSWORD') | default('CHANGE_ME_POSTGRES_PASSWORD', true) }}"

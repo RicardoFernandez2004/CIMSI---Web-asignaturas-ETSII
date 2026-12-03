@@ -1,19 +1,17 @@
-version: '3.8'
-
 # ==============================================================================
-# PROYECTO CIMSI - ORQUESTADOR DOCKER COMPOSE UNIFICADO (v3)
-# Ubicación requerida: /infra/docker-compose.yml
-# Responsable: Persona 5 (Pareja 3 - Automatización y Escalado)
+# PROYECTO CIMSI - ORQUESTADOR DOCKER COMPOSE UNIFICADO
 # ==============================================================================
-# Modos de ejecución mediante perfiles (profiles):
+# Modos de ejecución mediante perfiles:
 #   - Desarrollo local completo (1 sola máquina):
 #       docker compose --profile full up -d --build
 #   - Persistencia PostgreSQL (MV 3 - IP 192.168.120.62):
-#       docker compose --profile db up -d --build
+#       docker compose --profile db up -d
 #   - Microservicios FastAPI (MV 2 - IP 192.168.120.58):
 #       docker compose --profile backend up -d --build
 #   - Réplica de Feedback (MV 4 - IP 192.168.120.66):
-#       docker compose up -d --build feedback-service
+#       docker compose --profile backend up -d --build feedback-service
+#
+# El despliegue distribuido lo ejecuta Ansible desde el Nodo 1.
 # ==============================================================================
 
 services:
@@ -29,12 +27,12 @@ services:
     environment:
       POSTGRES_DB: ${AUTH_DB_NAME:-auth_db}
       POSTGRES_USER: ${POSTGRES_USER:-cimsi_user}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-secure_password_cimsi_2026}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en infra/.env}
     ports:
-      - "${AUTH_DB_PORT:-5432}:5432"
+      - "${AUTH_DB_EXTERNAL_PORT:-5432}:5432"
     volumes:
       - auth_db_data:/var/lib/postgresql/data
-      - ../backend/persistencia/init_auth.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - ../backend/init-scripts/auth_db.sql:/docker-entrypoint-initdb.d/init.sql:ro
     networks:
       - cimsi-net
     healthcheck:
@@ -51,12 +49,12 @@ services:
     environment:
       POSTGRES_DB: ${ACADEMIC_DB_NAME:-academic_db}
       POSTGRES_USER: ${POSTGRES_USER:-cimsi_user}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-secure_password_cimsi_2026}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en infra/.env}
     ports:
-      - "${ACADEMIC_DB_PORT:-5433}:5432"
+      - "${ACADEMIC_DB_EXTERNAL_PORT:-5433}:5432"
     volumes:
       - academic_db_data:/var/lib/postgresql/data
-      - ../backend/persistencia/init_academic.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - ../backend/init-scripts/academic_db.sql:/docker-entrypoint-initdb.d/init.sql:ro
     networks:
       - cimsi-net
     healthcheck:
@@ -73,12 +71,12 @@ services:
     environment:
       POSTGRES_DB: ${FEEDBACK_DB_NAME:-feedback_db}
       POSTGRES_USER: ${POSTGRES_USER:-cimsi_user}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-secure_password_cimsi_2026}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en infra/.env}
     ports:
-      - "${FEEDBACK_DB_PORT:-5434}:5432"
+      - "${FEEDBACK_DB_EXTERNAL_PORT:-5434}:5432"
     volumes:
       - feedback_db_data:/var/lib/postgresql/data
-      - ../backend/persistencia/init_feedback.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - ../backend/init-scripts/feedback_db.sql:/docker-entrypoint-initdb.d/init.sql:ro
     networks:
       - cimsi-net
     healthcheck:
@@ -93,48 +91,66 @@ services:
   # ============================================================================
   auth-service:
     build:
-      context: ../backend
-      dockerfile: Auth/Dockerfile
+      context: ../backend/auth_service
+      dockerfile: Dockerfile
     container_name: auth-service
     restart: always
     profiles: ["backend", "full"]
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-cimsi_user}:${POSTGRES_PASSWORD:-secure_password_cimsi_2026}@${AUTH_DB_HOST:-auth-db}:${AUTH_DB_PORT:-5432}/${AUTH_DB_NAME:-auth_db}
-      JWT_SECRET: ${JWT_SECRET:-super_secret_jwt_key_cimsi_2026}
-      JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-cimsi_user}:${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en infra/.env}@${AUTH_DB_HOST:-auth-db}:${AUTH_DB_PORT:-5432}/${AUTH_DB_NAME:-auth_db}
+      SECRET_KEY: ${SECRET_KEY:?Define SECRET_KEY en infra/.env}
     ports:
       - "8001:8000"
     networks:
       - cimsi-net
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/docs')\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
 
   academic-service:
     build:
-      context: ../backend
-      dockerfile: Academic/Dockerfile
+      context: ../backend/academic_service
+      dockerfile: Dockerfile
     container_name: academic-service
     restart: always
     profiles: ["backend", "full"]
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-cimsi_user}:${POSTGRES_PASSWORD:-secure_password_cimsi_2026}@${ACADEMIC_DB_HOST:-academic-db}:${ACADEMIC_DB_PORT:-5433}/${ACADEMIC_DB_NAME:-academic_db}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-cimsi_user}:${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en infra/.env}@${ACADEMIC_DB_HOST:-academic-db}:${ACADEMIC_DB_PORT:-5432}/${ACADEMIC_DB_NAME:-academic_db}
+      SECRET_KEY: ${SECRET_KEY:?Define SECRET_KEY en infra/.env}
     ports:
       - "8002:8000"
     networks:
       - cimsi-net
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/docs')\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
 
   feedback-service:
     build:
-      context: ../backend
-      dockerfile: Feedback/Dockerfile
+      context: ../backend/feedback_service
+      dockerfile: Dockerfile
     container_name: feedback-service
     restart: always
     profiles: ["backend", "full"]
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-cimsi_user}:${POSTGRES_PASSWORD:-secure_password_cimsi_2026}@${FEEDBACK_DB_HOST:-feedback-db}:${FEEDBACK_DB_PORT:-5434}/${FEEDBACK_DB_NAME:-feedback_db}
-      JWT_SECRET: ${JWT_SECRET:-super_secret_jwt_key_cimsi_2026}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-cimsi_user}:${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en infra/.env}@${FEEDBACK_DB_HOST:-feedback-db}:${FEEDBACK_DB_PORT:-5432}/${FEEDBACK_DB_NAME:-feedback_db}
+      SECRET_KEY: ${SECRET_KEY:?Define SECRET_KEY en infra/.env}
     ports:
       - "8003:8000"
     networks:
       - cimsi-net
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/docs')\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
 
 # ==============================================================================
 # REDES Y VOLÚMENES PERSISTENTES

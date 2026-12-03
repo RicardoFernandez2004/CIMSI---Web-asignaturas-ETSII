@@ -1,0 +1,28 @@
+---
+- name: Generar el fichero .env del backend
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ project_dir }}/infra/.env"
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Construir y desplegar los tres microservicios
+  ansible.builtin.command:
+    cmd: docker compose --profile backend up -d --build
+    chdir: "{{ project_dir }}/infra"
+  changed_when: false
+
+# El backend de esta rama no expone /health; /docs lo sirve FastAPI por defecto.
+- name: Esperar a que los microservicios respondan
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ item }}/docs"
+    status_code: 200
+  loop:
+    - "{{ auth_port }}"
+    - "{{ academic_port }}"
+    - "{{ feedback_port }}"
+  register: backend_health
+  retries: 30
+  delay: 3
+  until: backend_health.status | default(0) == 200

@@ -1,0 +1,9 @@
+# Secretos generados por el bootstrap de Ansible
+ansible/group_vars/all/secrets.yml
+ansible/.vault-pass
+
+# Variables de entorno locales
+.env
+
+# Artefactos de despliegue y capturas
+artifacts/

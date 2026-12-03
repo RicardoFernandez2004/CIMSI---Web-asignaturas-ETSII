@@ -1,0 +1,57 @@
+---
+- name: Generar el fichero .env de persistencia
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ project_dir }}/infra/.env"
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Desplegar las tres bases de datos PostgreSQL
+  ansible.builtin.command:
+    cmd: docker compose --profile db up -d
+    chdir: "{{ project_dir }}/infra"
+  changed_when: false
+
+- name: Esperar a que PostgreSQL acepte conexiones
+  ansible.builtin.wait_for:
+    host: 127.0.0.1
+    port: "{{ item }}"
+    timeout: 120
+  loop:
+    - "{{ auth_db_external_port }}"
+    - "{{ academic_db_external_port }}"
+    - "{{ feedback_db_external_port }}"
+
+- name: Verificar que el esquema de auth se ha inicializado
+  ansible.builtin.command:
+    cmd: >-
+      docker exec auth-db psql -U {{ db_user }} -d {{ auth_db_name }}
+      -tAc "SELECT to_regclass('public.users')"
+  register: database_auth_schema
+  changed_when: false
+  retries: 10
+  delay: 3
+  until: database_auth_schema.stdout | default('') | trim == 'users'
+
+- name: Verificar que el esquema académico se ha inicializado
+  ansible.builtin.command:
+    cmd: >-
+      docker exec academic-db psql -U {{ db_user }} -d {{ academic_db_name }}
+      -tAc "SELECT to_regclass('public.subjects')"
+  register: database_academic_schema
+  changed_when: false
+  retries: 10
+  delay: 3
+  until: database_academic_schema.stdout | default('') | trim == 'subjects'
+
+- name: Verificar que el esquema de feedback se ha inicializado
+  ansible.builtin.command:
+    cmd: >-
+      docker exec feedback-db psql -U {{ db_user }} -d {{ feedback_db_name }}
+      -tAc "SELECT to_regclass('public.reviews')"
+  register: database_feedback_schema
+  changed_when: false
+  retries: 10
+  delay: 3
+  until: database_feedback_schema.stdout | default('') | trim == 'reviews'

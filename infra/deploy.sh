@@ -66,6 +66,7 @@ check_env_file() {
             log_warn "No se encontró infra/.env. Copiando desde infra/.env.example..."
             cp "${SCRIPT_DIR}/.env.example" "${SCRIPT_DIR}/.env"
             log_success "Fichero infra/.env generado automáticamente."
+            log_warn "Edita infra/.env y cambia POSTGRES_PASSWORD y SECRET_KEY antes de usar el clúster."
         else
             log_warn "No existe infra/.env.example. Se usarán las variables fallback predeterminadas."
         fi
@@ -74,30 +75,35 @@ check_env_file() {
     fi
 }
 
+compose_env_args() {
+    COMPOSE_ENV_ARGS=()
+    if [ -f "${SCRIPT_DIR}/.env" ]; then
+        COMPOSE_ENV_ARGS=(--env-file "${SCRIPT_DIR}/.env")
+    fi
+}
+
 deploy_profile() {
     local profile="$1"
     log_info "Iniciando despliegue automatizado con perfil: [${profile}]..."
-    
-    cd "${PROJECT_ROOT}"
 
-    ENV_FILE_OPTION=""
-    if [ -f "${SCRIPT_DIR}/.env" ]; then
-        ENV_FILE_OPTION="--env-file ${SCRIPT_DIR}/.env"
-    fi
+    cd "${PROJECT_ROOT}"
+    compose_env_args
 
     case "${profile}" in
         full)
-            docker compose ${ENV_FILE_OPTION} -f "${SCRIPT_DIR}/docker-compose.yml" --profile full up -d --build
+            log_info "Arrancando PostgreSQL y esperando a que esté sano..."
+            docker compose "${COMPOSE_ENV_ARGS[@]}" -f "${SCRIPT_DIR}/docker-compose.yml" --profile db up -d --wait
+            docker compose "${COMPOSE_ENV_ARGS[@]}" -f "${SCRIPT_DIR}/docker-compose.yml" --profile full up -d --build
             ;;
         db)
-            docker compose ${ENV_FILE_OPTION} -f "${SCRIPT_DIR}/docker-compose.yml" --profile db up -d --build
+            docker compose "${COMPOSE_ENV_ARGS[@]}" -f "${SCRIPT_DIR}/docker-compose.yml" --profile db up -d --build
             ;;
         backend)
-            docker compose ${ENV_FILE_OPTION} -f "${SCRIPT_DIR}/docker-compose.yml" --profile backend up -d --build
+            docker compose "${COMPOSE_ENV_ARGS[@]}" -f "${SCRIPT_DIR}/docker-compose.yml" --profile backend up -d --build
             ;;
         replica)
             log_info "Desplegando nodo réplica de Feedback Service..."
-            docker compose ${ENV_FILE_OPTION} -f "${SCRIPT_DIR}/docker-compose.yml" up -d --build feedback-service
+            docker compose "${COMPOSE_ENV_ARGS[@]}" -f "${SCRIPT_DIR}/docker-compose.yml" --profile backend up -d --build feedback-service
             ;;
         *)
             log_error "Perfil de despliegue no válido: ${profile}"
@@ -112,14 +118,16 @@ deploy_profile() {
 stop_services() {
     log_info "Deteniendo y limpiando contenedores del clúster..."
     cd "${PROJECT_ROOT}"
-    docker compose -f "${SCRIPT_DIR}/docker-compose.yml" --profile full down
+    compose_env_args
+    docker compose "${COMPOSE_ENV_ARGS[@]}" -f "${SCRIPT_DIR}/docker-compose.yml" --profile full down
     log_success "Todos los servicios se han detenido correctamente."
 }
 
 show_status() {
     log_info "Comprobando estado actual de los contenedores..."
     cd "${PROJECT_ROOT}"
-    docker compose -f "${SCRIPT_DIR}/docker-compose.yml" ps
+    compose_env_args
+    docker compose "${COMPOSE_ENV_ARGS[@]}" -f "${SCRIPT_DIR}/docker-compose.yml" ps
 }
 
 main() {

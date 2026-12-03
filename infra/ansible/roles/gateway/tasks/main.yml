@@ -1,0 +1,97 @@
+---
+- name: Instalar Nginx
+  ansible.builtin.apt:
+    name: nginx
+    state: present
+
+- name: Crear el directorio raíz del frontend
+  ansible.builtin.file:
+    path: /var/www/html
+    state: directory
+    owner: www-data
+    group: www-data
+    mode: "0755"
+
+- name: Construir el frontend React con Node 22
+  ansible.builtin.command:
+    cmd: >-
+      docker run --rm
+      -v {{ project_dir }}/frontend:/app
+      -w /app
+      node:22-alpine
+      sh -c "npm ci && npm run build"
+  changed_when: true
+
+- name: Comprobar que se ha generado el build del frontend
+  ansible.builtin.stat:
+    path: "{{ project_dir }}/frontend/dist/index.html"
+  register: gateway_frontend_build
+
+- name: Fallar si el build del frontend no existe
+  ansible.builtin.fail:
+    msg: "No se ha generado frontend/dist/index.html"
+  when: not gateway_frontend_build.stat.exists
+
+- name: Publicar los estáticos del frontend en Nginx  # noqa: command-instead-of-module
+  ansible.builtin.command:
+    cmd: >-
+      rsync -a --delete
+      {{ project_dir }}/frontend/dist/
+      /var/www/html/
+  changed_when: true
+
+- name: Generar la configuración de Nginx
+  ansible.builtin.template:
+    src: nginx.conf.j2
+    dest: /etc/nginx/nginx.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload nginx
+
+- name: Asegurar que Nginx está activo y habilitado
+  ansible.builtin.systemd:
+    name: nginx
+    enabled: true
+    state: started
+
+- name: Aplicar la configuración de Nginx antes de las comprobaciones
+  ansible.builtin.meta: flush_handlers
+
+- name: Esperar a que el frontend responda a través del gateway
+  ansible.builtin.uri:
+    url: "http://127.0.0.1/"
+    status_code: 200
+  register: gateway_frontend
+  retries: 15
+  delay: 2
+  until: gateway_frontend.status | default(0) == 200
+
+# El backend de esta rama no expone /health. Un 401/403/405/422 demuestra que
+# Nginx ha enrutado la petición hasta FastAPI; un 502/404 indicaría un fallo.
+- name: Comprobar el enrutado del gateway hacia Auth
+  ansible.builtin.uri:
+    url: "http://127.0.0.1/api/auth/login"
+    status_code: [200, 401, 403, 405, 422]
+  register: gateway_auth
+  retries: 15
+  delay: 2
+  until: gateway_auth.status | default(0) in [200, 401, 403, 405, 422]
+
+- name: Comprobar el enrutado del gateway hacia Academic
+  ansible.builtin.uri:
+    url: "http://127.0.0.1/api/academic/subjects"
+    status_code: [200, 401, 403, 405, 422]
+  register: gateway_academic
+  retries: 15
+  delay: 2
+  until: gateway_academic.status | default(0) in [200, 401, 403, 405, 422]
+
+- name: Comprobar el enrutado del gateway hacia Feedback
+  ansible.builtin.uri:
+    url: "http://127.0.0.1/api/feedback/reviews"
+    status_code: [200, 401, 403, 405, 422]
+  register: gateway_feedback
+  retries: 15
+  delay: 2
+  until: gateway_feedback.status | default(0) in [200, 401, 403, 405, 422]

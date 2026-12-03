@@ -1,0 +1,27 @@
+#cloud-config
+# ==============================================================================
+# Cloud-init común para Nodos 2, 3, 4 y 5
+# Sustituye las claves entre <...> antes de adjuntarlo en Proxmox.
+# ==============================================================================
+ssh_pwauth: false
+disable_root: true
+
+users:
+  - default
+  - name: cimsi
+    groups: [sudo]
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    shell: /bin/bash
+    ssh_authorized_keys:
+      - <CLAVE_PUBLICA_ADMIN>
+      - <CLAVE_PUBLICA_DEPLOY>
+
+package_update: true
+packages:
+  - python3
+  - rsync
+  - openssh-server
+  - qemu-guest-agent
+
+runcmd:
+  - systemctl enable --now qemu-guest-agent
