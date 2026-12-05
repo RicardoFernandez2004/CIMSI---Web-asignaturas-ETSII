@@ -9,6 +9,7 @@ class UserBase(BaseModel):
     name: str
     surname: str
     date_of_birth: date
+    role: str
 
 class UserCreate(UserBase):
     password: str
