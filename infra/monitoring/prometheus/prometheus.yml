@@ -38,6 +38,10 @@ scrape_configs:
     static_configs:
       - targets: ['http://192.168.120.54/']
         labels: {mv: MV1, servicio: nginx}
+      - targets: ['http://192.168.120.58:8003/docs']
+        labels: {mv: MV2, servicio: feedback}
+      - targets: ['http://192.168.120.66:8003/docs']
+        labels: {mv: MV4, servicio: feedback}
     relabel_configs:
       - source_labels: [__address__]
         target_label: __param_target
