@@ -9,7 +9,7 @@ class UserBase(BaseModel):
     name: str
     surname: str
     date_of_birth: date
-    role: str
+    
 
 class UserCreate(UserBase):
     password: str
@@ -22,7 +22,7 @@ class UserLogin(BaseModel):
 class UserResponse(UserBase):
     id: UUID
     created_at: Optional[datetime] = None 
-
+    role: str
     model_config = ConfigDict(from_attributes=True)
 
 class Token(BaseModel):
