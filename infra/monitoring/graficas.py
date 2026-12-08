@@ -1,7 +1,8 @@
 import sys, time, os
-from datetime import datetime
+from datetime import datetime, timedelta
+import matplotlib.dates as mdates
 import requests
-import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
@@ -18,36 +19,33 @@ end = time.time()
 start = end - MIN * 60
 
 
-def etiqueta(m):
-    ip = m.get("instance", "").split(":")[0]
-    mv = m.get("mv") or NOMBRES.get(ip) or ip or m.get("alertname", "?")
-    extra = m.get("servicio") or m.get("alertstate") or ""
-    if m.get("alertname"):
-        extra = f"{m['alertname']} {m.get('alertstate', '')}".strip()
-        return f"{mv} {extra}".strip()
-    return f"{mv} {extra}".strip()
-
-
 def grafica(expr, titulo, fichero, ylabel, ymax=None, ymin=0,
-            escalon=False, solapadas=False):
+            escalon=False, solapadas=False, step=15, zoom=False, marcas=False):
     r = requests.get(URL, params={"query": expr, "start": start,
-                                  "end": end, "step": 15}).json()
+                                  "end": end, "step": step}).json()
     series = r["data"]["result"]
     if not series:
         print(f"AVISO: sin datos para {fichero}")
         return
     plt.figure(figsize=(10, 4))
+    todos = []
     for i, s in enumerate(sorted(series, key=lambda x: etiqueta(x["metric"]))):
         xs = [datetime.fromtimestamp(float(t)) for t, _ in s["values"]]
         ys = [float(v) for _, v in s["values"]]
+        todos += xs
         kw = {}
         if solapadas:
             ls, lw = ESTILOS[i % len(ESTILOS)]
             kw = {"linestyle": ls, "linewidth": lw}
+        if marcas:
+            kw.update(marker="o", markersize=4)
         if escalon:
             plt.step(xs, ys, where="post", label=etiqueta(s["metric"]), **kw)
         else:
             plt.plot(xs, ys, label=etiqueta(s["metric"]), **kw)
+    if zoom and todos:
+        plt.xlim(min(todos) - timedelta(seconds=30), max(todos) + timedelta(seconds=30))
+        plt.gca().xaxis.set_major_formatter(mdates.DateFormatter("%H:%M:%S"))
     plt.title(f"{titulo} (ultimos {MIN} min, {datetime.now():%Y-%m-%d %H:%M})")
     plt.ylabel(ylabel)
     if ymax is not None:
@@ -77,7 +75,7 @@ grafica('probe_success{job="health"}',
         escalon=True, solapadas=True)
 
 grafica('ALERTS{alertname=~"NodoCaido|HealthcheckFalla|CPUAlta|RAMAlta"}',
-        "Alertas activas (pending/firing)",
-        "alertas.png", "activa", 1.5, ymin=0, escalon=True)
+        "Alertas activas (pending/firing)", "alertas.png", "activa",
+        1.5, ymin=0, escalon=True, step=5, zoom=True, marcas=True)
 
 print("ok")
