@@ -22,7 +22,7 @@ def grafica(expr, titulo, fichero, ylabel, ymax=None):
         ip = s["metric"].get("instance", "").split(":")[0]
         xs = [datetime.fromtimestamp(float(t)) for t, _ in s["values"]]
         ys = [float(v) for _, v in s["values"]]
-        plt.plot(xs, ys, label=NOMBRES.get(ip, ip))
+        plt.plot(xs, ys, label=s["metric"].get("mv") or NOMBRES.get(ip, ip))
     plt.title(f"{titulo} (ultimos {MIN} min, {datetime.now():%Y-%m-%d %H:%M})")
     plt.ylabel(ylabel)
     if ymax:
@@ -41,4 +41,6 @@ grafica('up{job="nodes"}', "Estado de los nodos (1=UP, 0=DOWN)",
         "nodos_up.png", "up", 1.2)
 grafica('sum by(instance)(rate(container_cpu_usage_seconds_total{name!=""}[1m]))*100',
         "CPU de contenedores por nodo", "contenedores_cpu.png", "% CPU")
+grafica('probe_success{job="health"}', "Estado de las sondas (1=OK, 0=caída)",
+        "probe.png", "probe_success", 1.2)
 print("ok")
