@@ -92,3 +92,4 @@ INSERT INTO reviews (id, student_id, subject_id, student_grade, general_rating, 
 
 -- Asignatura 0015: Computación de Altas Prestaciones
 ('55555555-0000-0000-0000-000000000027', '11111111-0000-0000-0000-000000000009', '33333333-0000-0000-0000-000000000015', 9, 5, 4, 5, 'Programación paralela con OpenMP, MPI y CUDA. Muy recomendable si te interesa el rendimiento y la supercomputación.', FALSE);
+ON CONFLICT (id) DO NOTHING;

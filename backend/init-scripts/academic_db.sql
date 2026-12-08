@@ -96,6 +96,7 @@ CREATE INDEX IF NOT EXISTS idx_st_subject ON subject_teacher (subject_id);
 INSERT INTO degrees (id, code, name, department, duration_years) VALUES
 ('22222222-0000-0000-0000-000000000410', 'G410', 'Ingeniería de Software', 'Lenguajes y Sistemas Informáticos', 4),
 ('22222222-0000-0000-0000-000000000420', 'G420', 'Ingeniería de Computadores', 'Arquitectura y Tecnología de Computadores', 4);
+ON CONFLICT (id) DO NOTHING;
 
 -- --------------------------------------------------------
 -- Subjects seed data
@@ -116,6 +117,7 @@ INSERT INTO subjects (id, degree_id, code, name, academic_year, semester, ects) 
 ('33333333-0000-0000-0000-000000000013', '22222222-0000-0000-0000-000000000420', '2100020', 'Arquitectura de Computadores', 2, 2, 6),
 ('33333333-0000-0000-0000-000000000014', '22222222-0000-0000-0000-000000000420', '2100029', 'Sistemas Empotrados y Tiempo Real', 3, 2, 6),
 ('33333333-0000-0000-0000-000000000015', '22222222-0000-0000-0000-000000000420', '2100037', 'Computación de Altas Prestaciones', 4, 1, 6);
+ON CONFLICT (id) DO NOTHING;
 
 -- --------------------------------------------------------
 -- Professors seed data
@@ -127,6 +129,7 @@ INSERT INTO professors (id, name, surname, email, department) VALUES
 ('44444444-0000-0000-0000-000000000004', 'Manuel', 'Lozano Cano', 'professor4@us.es', 'Arquitectura y Tecnología de Computadores'),
 ('44444444-0000-0000-0000-000000000005', 'Silvia', 'Prieto Méndez', 'professor5@us.es', 'Ciencias de la Computación e Inteligencia Artificial'),
 ('44444444-0000-0000-0000-000000000006', 'Thomas', 'Müller Weber', 'professor6@us.es', 'Tecnología Electrónica');
+ON CONFLICT (id) DO NOTHING;
 
 -- --------------------------------------------------------
 -- N:M Relationship: Subject - Professor
@@ -160,3 +163,4 @@ INSERT INTO subject_teacher (professor_id, subject_id) VALUES
 ('44444444-0000-0000-0000-000000000006', '33333333-0000-0000-0000-000000000010'),
 ('44444444-0000-0000-0000-000000000006', '33333333-0000-0000-0000-000000000014'),
 ('44444444-0000-0000-0000-000000000006', '33333333-0000-0000-0000-000000000013');
+ON CONFLICT (id) DO NOTHING;
