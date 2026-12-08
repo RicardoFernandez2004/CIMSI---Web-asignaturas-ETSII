@@ -1,10 +1,10 @@
 import sys, time, os
 from datetime import datetime, timedelta
-import matplotlib.dates as mdates
 import requests
-
+import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import matplotlib.dates as mdates
 
 URL = "http://localhost:9090/api/v1/query_range"
 MIN = int(sys.argv[1]) if len(sys.argv) > 1 else 30
@@ -17,6 +17,22 @@ ESTILOS = [("-", 3.5), ("--", 2.2), (":", 1.6), ("-.", 1.2)]
 
 end = time.time()
 start = end - MIN * 60
+
+
+def etiqueta(m):
+    mv = m.get("mv")
+    if not mv:
+        inst = m.get("instance", "")
+        ip = inst.replace("http://", "").replace("https://", "").split(":")[0].split("/")[0]
+        mv = NOMBRES.get(ip, ip)
+    partes = [mv]
+    if m.get("servicio"):
+        partes.append(m["servicio"])
+    if m.get("alertname"):
+        partes.append(m["alertname"])
+    if m.get("alertstate"):
+        partes.append(m["alertstate"])
+    return " ".join(partes)
 
 
 def grafica(expr, titulo, fichero, ylabel, ymax=None, ymin=0,
@@ -44,7 +60,8 @@ def grafica(expr, titulo, fichero, ylabel, ymax=None, ymin=0,
         else:
             plt.plot(xs, ys, label=etiqueta(s["metric"]), **kw)
     if zoom and todos:
-        plt.xlim(min(todos) - timedelta(seconds=30), max(todos) + timedelta(seconds=30))
+        plt.xlim(min(todos) - timedelta(seconds=30),
+                 max(todos) + timedelta(seconds=30))
         plt.gca().xaxis.set_major_formatter(mdates.DateFormatter("%H:%M:%S"))
     plt.title(f"{titulo} (ultimos {MIN} min, {datetime.now():%Y-%m-%d %H:%M})")
     plt.ylabel(ylabel)
@@ -72,7 +89,7 @@ grafica('sum by(instance, mv)(rate(container_cpu_usage_seconds_total{name!=""}[1
 grafica('probe_success{job="health"}',
         "Estado de las sondas (1=OK, 0=caida)",
         "probe.png", "probe_success", 1.2, ymin=-0.1,
-        escalon=True, solapadas=True)
+        escalon=True, solapadas=True, step=5)
 
 grafica('ALERTS{alertname=~"NodoCaido|HealthcheckFalla|CPUAlta|RAMAlta"}',
         "Alertas activas (pending/firing)", "alertas.png", "activa",
