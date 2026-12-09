@@ -37,7 +37,7 @@ CREATE OR REPLACE TRIGGER trigger_reviews_updated_at
 -- --------------------------------------------------------
 INSERT INTO reviews (id, student_id, subject_id, student_grade, general_rating, difficulty_rating, teaching_rating, comments, is_anonymous) VALUES
 ('55555555-0000-0000-0000-000000000001', '11111111-0000-0000-0000-000000000001', '33333333-0000-0000-0000-000000000002', 9, 5, 3, 5, 'Muy buena asignatura en la que quedan excelentemente explicados los modelos de bases de datos relacionales', FALSE),
-('55555555-0000-0000-0000-000000000002', '11111111-0000-0000-0000-000000000002', '33333333-0000-0000-0000-000000000003', 8, 4, 4, 4, 'Comentario de prueba completado', FALSE);
+('55555555-0000-0000-0000-000000000002', '11111111-0000-0000-0000-000000000002', '33333333-0000-0000-0000-000000000003', 8, 4, 4, 4, 'Comentario de prueba completado', FALSE),
 -- Asignatura 0001: Fundamentos de Programación
 ('55555555-0000-0000-0000-000000000003', '11111111-0000-0000-0000-000000000005', '33333333-0000-0000-0000-000000000001', 8, 5, 3, 5, 'Ideal para empezar desde cero. Los boletines de ejercicios en C ayudan muchísimo a coger soltura antes del examen práctico.', FALSE),
 ('55555555-0000-0000-0000-000000000004', '11111111-0000-0000-0000-000000000006', '33333333-0000-0000-0000-000000000001', 6, 4, 4, 4, 'Si no has programado nunca cuesta al principio con los punteros, pero el profesor resuelve todas las dudas en laboratorio.', TRUE),
@@ -91,5 +91,5 @@ INSERT INTO reviews (id, student_id, subject_id, student_grade, general_rating, 
 ('55555555-0000-0000-0000-000000000026', '11111111-0000-0000-0000-000000000007', '33333333-0000-0000-0000-000000000014', 7, 4, 4, 4, 'Requiere paciencia depurando hardware en el laboratorio, pero el profesor está muy encima ayudando.', TRUE),
 
 -- Asignatura 0015: Computación de Altas Prestaciones
-('55555555-0000-0000-0000-000000000027', '11111111-0000-0000-0000-000000000009', '33333333-0000-0000-0000-000000000015', 9, 5, 4, 5, 'Programación paralela con OpenMP, MPI y CUDA. Muy recomendable si te interesa el rendimiento y la supercomputación.', FALSE);
+('55555555-0000-0000-0000-000000000027', '11111111-0000-0000-0000-000000000009', '33333333-0000-0000-0000-000000000015', 9, 5, 4, 5, 'Programación paralela con OpenMP, MPI y CUDA. Muy recomendable si te interesa el rendimiento y la supercomputación.', FALSE)
 ON CONFLICT (id) DO NOTHING;

@@ -51,7 +51,7 @@ INSERT INTO users (id, email, hashed_password, name, surname, date_of_birth, rol
 -- Professor
 ('11111111-0000-0000-0000-000000000003', 'professor1@us.es', '$2b$12$eImiTXuWVxfM37uY4JANjOL.81F8RzW67.Z6j5j6J6J6J6J6J6J6J', 'Nuria', 'Romero Palmas', '1978-03-10', 'professor', TRUE),
 -- Admin
-('11111111-0000-0000-0000-000000000004', 'admin@us.es', '$2b$12$eImiTXuWVxfM37uY4JANjOL.81F8RzW67.Z6j5j6J6J6J6J6J6J6J', 'Admin', 'System', '1990-01-01', 'admin', TRUE);
+('11111111-0000-0000-0000-000000000004', 'admin@us.es', '$2b$12$eImiTXuWVxfM37uY4JANjOL.81F8RzW67.Z6j5j6J6J6J6J6J6J6J', 'Admin', 'System', '1990-01-01', 'admin', TRUE),
 -- Alumnos (20 nuevos: student3 a student22)
 ('11111111-0000-0000-0000-000000000005', 'student3@alum.us.es', '$2b$12$eImiTXuWVxfM37uY4JANjOL.81F8RzW67.Z6j5j6J6J6J6J6J6J6J', 'Javier', 'Fernández López', '2003-02-18', 'student', TRUE),
 ('11111111-0000-0000-0000-000000000006', 'student4@alum.us.es', '$2b$12$eImiTXuWVxfM37uY4JANjOL.81F8RzW67.Z6j5j6J6J6J6J6J6J6J', 'Lucía', 'Sánchez García', '2002-07-09', 'student', TRUE),
@@ -79,5 +79,5 @@ INSERT INTO users (id, email, hashed_password, name, surname, date_of_birth, rol
 ('11111111-0000-0000-0000-000000000026', 'professor3@us.es', '$2b$12$eImiTXuWVxfM37uY4JANjOL.81F8RzW67.Z6j5j6J6J6J6J6J6J6J', 'Beatriz', 'Santos Guerrero', '1981-10-09', 'professor', TRUE),
 ('11111111-0000-0000-0000-000000000027', 'professor4@us.es', '$2b$12$eImiTXuWVxfM37uY4JANjOL.81F8RzW67.Z6j5j6J6J6J6J6J6J6J', 'Manuel', 'Lozano Cano', '1968-11-30', 'professor', TRUE),
 ('11111111-0000-0000-0000-000000000028', 'professor5@us.es', '$2b$12$eImiTXuWVxfM37uY4JANjOL.81F8RzW67.Z6j5j6J6J6J6J6J6J6J', 'Silvia', 'Prieto Méndez', '1985-04-14', 'professor', TRUE),
-('11111111-0000-0000-0000-000000000029', 'professor6@us.es', '$2b$12$eImiTXuWVxfM37uY4JANjOL.81F8RzW67.Z6j5j6J6J6J6J6J6J6J', 'Thomas', 'Müller Weber', '1975-08-02', 'professor', TRUE);
+('11111111-0000-0000-0000-000000000029', 'professor6@us.es', '$2b$12$eImiTXuWVxfM37uY4JANjOL.81F8RzW67.Z6j5j6J6J6J6J6J6J6J', 'Thomas', 'Müller Weber', '1975-08-02', 'professor', TRUE)
 ON CONFLICT (id) DO NOTHING;
