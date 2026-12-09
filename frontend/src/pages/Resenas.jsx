@@ -1,12 +1,19 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { getSubjects, getDegrees, getReviews, getUsersBulk, createReview } from '../services/api';
+import { getSubjects, getDegrees, getReviews, getUsersBulk, createReview, updateReview, deleteReview } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 
 export default function Resenas() {
   const { id } = useParams();
   const { user } = useAuth();
   const isStudent = user?.role === 'student';
+  const isAdmin = user?.role === 'admin';
+  // El backend oculta el student_id de las reseñas anónimas: el autor no puede gestionarlas desde aquí,
+  // pero el admin sí. El backend vuelve a comprobar el permiso en cada petición.
+  const canManage = (r) => isAdmin || (!!user && !!r.student_id && r.student_id === user.id);
+  const [editingId, setEditingId] = useState(null);
+  const [editForm, setEditForm] = useState(null);
+  const [actionError, setActionError] = useState(null);
 
   const [subject, setSubject] = useState(null);
   const [degreeName, setDegreeName] = useState(null);
@@ -101,6 +108,51 @@ export default function Resenas() {
     }
   };
 
+  async function handleDelete(r) {
+    if (!window.confirm('¿Borrar esta reseña? Esta acción no se puede deshacer.')) return;
+    setActionError(null);
+    try {
+      await deleteReview(r.id);
+      setReviews((prev) => prev.filter((x) => x.id !== r.id));
+      if (r.student_id === user?.id) { setSubmitted(false); setSuccessMessage(null); }
+    } catch (err) {
+      setActionError(err.message);
+    }
+  }
+
+  function startEdit(r) {
+    setEditingId(r.id);
+    setEditForm({
+      general_rating: r.general_rating, difficulty_rating: r.difficulty_rating,
+      teaching_rating: r.teaching_rating, student_grade: r.student_grade,
+      comments: r.comments, is_anonymous: r.is_anonymous,
+    });
+    setActionError(null);
+  }
+
+  function handleEditChange(e) {
+    const value = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+    setEditForm({ ...editForm, [e.target.name]: value });
+  }
+
+  async function handleEditSubmit(e) {
+    e.preventDefault();
+    setActionError(null);
+    try {
+      const updated = await updateReview(editingId, {
+        ...editForm,
+        general_rating: Number(editForm.general_rating),
+        difficulty_rating: Number(editForm.difficulty_rating),
+        teaching_rating: Number(editForm.teaching_rating),
+        student_grade: Number(editForm.student_grade),
+      });
+      setReviews((prev) => prev.map((x) => (x.id === editingId ? updated : x)));
+      setEditingId(null);
+    } catch (err) {
+      setActionError(err.message);
+    }
+  }
+
   const average = reviews.length
     ? (reviews.reduce((sum, r) => sum + r.general_rating, 0) / reviews.length).toFixed(1)
     : null;
@@ -178,7 +230,28 @@ export default function Resenas() {
       <h3 style={{ marginTop: '40px' }}>Opiniones de estudiantes</h3>
       {reviews.length === 0 && <p>Todavía no hay reseñas para esta asignatura.</p>}
       <div className="lista-resenas">
+        {actionError && <p className="error">{actionError}</p>}
         {reviews.map((r) => (
+          editingId === r.id ? (
+          <form key={r.id} onSubmit={handleEditSubmit} className="formulario-resena">
+            <h3>Editar reseña</h3>
+            <div className="grid-puntuaciones">
+              <div><label>General (0-5)</label><input type="number" name="general_rating" min="0" max="5" value={editForm.general_rating} onChange={handleEditChange} required /></div>
+              <div><label>Dificultad (0-5)</label><input type="number" name="difficulty_rating" min="0" max="5" value={editForm.difficulty_rating} onChange={handleEditChange} required /></div>
+              <div><label>Docencia (0-5)</label><input type="number" name="teaching_rating" min="0" max="5" value={editForm.teaching_rating} onChange={handleEditChange} required /></div>
+              <div><label>Nota (1-10)</label><input type="number" name="student_grade" min="1" max="10" value={editForm.student_grade} onChange={handleEditChange} required /></div>
+            </div>
+            <textarea name="comments" rows="4" minLength={5} value={editForm.comments} onChange={handleEditChange} required />
+            <div className="checkbox-anonimo">
+              <input type="checkbox" id={`anon-${r.id}`} name="is_anonymous" checked={editForm.is_anonymous} onChange={handleEditChange} />
+              <label htmlFor={`anon-${r.id}`}>Publicar de forma anónima</label>
+            </div>
+            <div className="acciones">
+              <button type="submit" className="btn-enviar">Guardar cambios</button>
+              <button type="button" className="btn-secundario" onClick={() => setEditingId(null)}>Cancelar</button>
+            </div>
+          </form>
+          ) : (
           <div key={r.id} className="tarjeta-resena">
             <div className="tarjeta-header">
               <strong>{r.is_anonymous ? 'Estudiante Anónimo' : (authors[r.student_id] ?? 'Estudiante')}</strong>
@@ -191,7 +264,14 @@ export default function Resenas() {
             </div>
             <p className="tarjeta-comentario">"{r.comments}"</p>
             <span className="tarjeta-fecha">Publicado el {new Date(r.created_at).toLocaleDateString()}</span>
+            {canManage(r) && (
+              <div className="acciones" style={{ marginTop: '10px' }}>
+                <button type="button" className="btn-secundario" onClick={() => startEdit(r)}>Editar</button>
+                <button type="button" className="btn-peligro" onClick={() => handleDelete(r)}>Borrar</button>
+              </div>
+            )}
           </div>
+          )
         ))}
       </div>
     </div>
