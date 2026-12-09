@@ -259,3 +259,13 @@
 .container-ancho {
   max-width: 1100px;
 }
+
+/* ---- Panel de administración: pestañas y gestión ---- */
+.pestanas { display: flex; flex-wrap: wrap; gap: 8px; margin: 15px 0 25px; }
+.pestana { background: white; color: var(--rojo); border: 1px solid var(--rojo); padding: 8px 14px; border-radius: 6px; cursor: pointer; font: inherit; }
+.pestana.activa { background: var(--rojo); color: white; }
+.acciones { display: flex; gap: 6px; flex-wrap: wrap; }
+.btn-peligro { background: #fff; color: #b00020; border: 1px solid #b00020; padding: 6px 10px; border-radius: 6px; cursor: pointer; font: inherit; }
+.btn-peligro:hover { background: #fff0f0; }
+.grid-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 15px; }
+.lista-checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 6px; margin: 10px 0; }

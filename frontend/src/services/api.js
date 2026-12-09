@@ -149,6 +149,32 @@ export function getDegrees() {
   return USE_MOCKS ? mock.getDegrees() : request('GET', '/api/academic/degrees');
 }
 
+// Las operaciones de escritura de administrador no existen en mockDb.js:
+// en modo simulado avisan en lugar de fallar en silencio.
+const noMock = () => Promise.reject(new Error('Esta acción no está disponible en modo simulado'));
+const write = (method, path, body) => (USE_MOCKS ? noMock() : request(method, path, body));
+
+// --- Grados (escritura: solo admin) ---
+export const createDegree = (data) => write('POST', '/api/academic/degrees', data);
+export const updateDegree = (id, data) => write('PUT', `/api/academic/degrees/${id}`, data);
+export const deleteDegree = (id) => write('DELETE', `/api/academic/degrees/${id}`);
+
+// --- Docentes ---
+export function getProfessors() {
+  return USE_MOCKS ? Promise.resolve([]) : request('GET', '/api/academic/professors?limit=1000');
+}
+export const createProfessor = (data) => write('POST', '/api/academic/professors', data);
+export const updateProfessor = (id, data) => write('PUT', `/api/academic/professors/${id}`, data);
+export const deleteProfessor = (id) => write('DELETE', `/api/academic/professors/${id}`);
+
+// --- Asignaturas (escritura: solo admin) ---
+export const createSubject = (data) => write('POST', '/api/academic/subjects', data);
+export const updateSubject = (id, data) => write('PUT', `/api/academic/subjects/${id}`, data);
+export const deleteSubject = (id) => write('DELETE', `/api/academic/subjects/${id}`);
+// Sustituye la lista de docentes de la asignatura por professorIds
+export const assignProfessors = (subjectId, professorIds) =>
+  write('POST', `/api/academic/subjects/${subjectId}/professors`, { professor_ids: professorIds });
+
 // filters: { degree_id, academic_year } (opcionales)
 export function getSubjects(filters = {}) {
   return USE_MOCKS ? mock.getSubjects(filters) : request('GET', `/api/academic/subjects${toQuery(filters)}`);
@@ -167,3 +193,7 @@ export function createReview(reviewData) {
     ? mock.createReview(getToken(), reviewData)
     : request('POST', '/api/feedback/reviews', reviewData);
 }
+
+// Editar / borrar: el autor de la reseña o un admin (el backend lo comprueba)
+export const updateReview = (id, data) => write('PUT', `/api/feedback/reviews/${id}`, data);
+export const deleteReview = (id) => write('DELETE', `/api/feedback/reviews/${id}`);
