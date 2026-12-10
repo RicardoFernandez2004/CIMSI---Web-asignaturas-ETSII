@@ -103,3 +103,82 @@ Los endpoints de API deben devolver `200`, `401`, `403`, `405` o `422`; un `404`
 * El rol `gateway` compila el frontend con Node 22 en un contenedor y publica `dist/` en `/var/www/html`.
 * El Nodo 5 recibe el rol `common`; la suite de capturas con Firefox/Playwright se integrará desde su rama correspondiente.
 * Si cambias los scripts SQL de `backend/init-scripts/`, los volúmenes existentes no se reinicializan. Usa `docker compose ... down -v` en el Nodo 3 antes de volver a desplegar.
+
+## 7. Escalado horizontal del servicio Feedback (M10)
+
+El upstream de Nginx no está escrito a mano: se genera desde el grupo
+`feedback_nodes` del inventario. Ese grupo agrupa `backend` y `replica`, de modo
+que cualquier nodo que se añada a `[replica]` entra automáticamente en:
+
+* el upstream `feedback_backend` de `nginx.conf`;
+* las reglas UFW de la MV3 para acceder a PostgreSQL;
+* el despliegue del contenedor `feedback-service` mediante el rol `replica`.
+
+Procedimiento para añadir un nodo nuevo (por ejemplo, `192.168.120.74`):
+
+1. Crear la VM con el cloud-init `cloud-init/common.yaml` y la clave pública de
+   despliegue. Comprobar que responde por SSH desde el Nodo 1.
+2. Añadir el host a `[replica]` en `inventory.ini`:
+
+   ```ini
+   [replica]
+   mv4 ansible_host=192.168.120.66
+   mv6 ansible_host=192.168.120.74
+   ```
+
+3. Ejecutar el playbook desde el Nodo 1:
+
+   ```bash
+   sudo /opt/cimsi-ansible/bin/ansible-playbook \
+     -i /opt/cimsi/infra/ansible/inventory.ini \
+     /opt/cimsi/infra/ansible/site.yml \
+     -e @/etc/cimsi/secrets.yml \
+     --vault-password-file /etc/cimsi/vault-pass
+   ```
+
+4. Verificar en el nodo nuevo:
+
+   ```bash
+   docker compose --env-file /opt/cimsi/infra/.env \
+     -f /opt/cimsi/infra/docker-compose.yml ps
+   curl -I http://127.0.0.1:8003/docs
+   ```
+
+5. Verificar en el Nodo 1 que el upstream contiene el nodo nuevo y que el
+   gateway sigue respondiendo:
+
+   ```bash
+   sudo nginx -T | sed -n '/upstream feedback_backend/,/}/p'
+   curl -o /dev/null -s -w '%{http_code}\n' http://192.168.120.54/api/feedback/reviews
+   ```
+
+6. Añadir el nodo a la monitorización (responsable de M9): desplegar
+   `infra/monitoring/agents-compose.yml` en la VM nueva y añadir sus targets de
+   node-exporter (9100), cAdvisor (8080) y sonda `/docs` a
+   `infra/monitoring/prometheus/prometheus.yml`. El escalado de Nginx y UFW no
+   depende de este paso, pero sin él el nodo no aparece en Prometheus.
+
+Para retirar un nodo, elimínalo de `[replica]`, vuelve a ejecutar `site.yml` y
+detén sus contenedores. El gateway regenera la configuración sin el nodo.
+
+> Alcance actual: el escalado automático cubre el Feedback Service. Auth y
+> Academic siguen siendo instancias únicas en el Nodo 2; para replicarlos haría
+> falta añadir sus propios bloques `upstream` y roles de despliegue.
+
+## 8. Pruebas de carga y caída (M11)
+
+Los scripts están en `infra/tests/`:
+
+```bash
+# Carga con Apache Bench (1000 peticiones, 50 concurrentes)
+./infra/tests/loadtest.sh
+
+# Simulacro de caída de la MV2 (pide confirmación)
+./infra/tests/failover-test.sh
+./infra/tests/failover-test.sh --yes
+```
+
+El resultado de Apache Bench se guarda en `./resultados/` y el simulacro de
+caída restaura el contenedor automáticamente al terminar. Las métricas de CPU,
+RAM y sondas se consultan en Prometheus; `infra/monitoring/graficas.py` genera
+las gráficas para la memoria.

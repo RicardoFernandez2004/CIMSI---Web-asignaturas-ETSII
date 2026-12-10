@@ -68,7 +68,7 @@ A continuación se detallan las normas oficiales del trabajo y la lista de hitos
 
 #### 🔹 Semana 3: Requisitos Avanzados (M8–M11)
 - [x] **Nodo Réplica & HA (M11):** Balanceo `upstream` en Nginx entre MV2 y MV4 y playbook de despliegue del nodo réplica (sin validar en MVs reales) [2, 19, 27].
-- [ ] **Escalabilidad (M10):** Procedimiento técnico reproducible para añadir nuevos nodos al clúster [2, 27].
+- [x] **Escalabilidad (M10):** Procedimiento técnico reproducible para añadir nuevos nodos al clúster, automatizado desde el inventario de Ansible (`feedback_nodes`) hacia Nginx y UFW [2, 27].
 - [x] **Monitorización (M9):** Stack Prometheus + Grafana + blackbox-exporter + node-exporter + cadvisor con reglas de alerta [2, 29].
 - [ ] **Frontend Compilado:** `npm run build` y estáticos publicados en Nginx [2, 32].
 - [ ] **Memoria PDF:** Capturas de Swagger, esquemas de BBDD y apartados de Automatización, Monitorización y Escalado [2, 34].

@@ -138,6 +138,9 @@ sudo ufw allow from 192.168.120.66 to any port 5432:5434 proto tcp
 sudo ufw --force enable
 ```
 
+> El rol `common` recorre el grupo `feedback_nodes` del inventario, por lo que
+> cualquier réplica nueva recibe automáticamente su regla de acceso a PostgreSQL.
+
 ### Nodo 5 (QA)
 
 ```bash
@@ -155,7 +158,7 @@ sudo ufw --force enable
 * **Configuración completa:** `/etc/nginx/nginx.conf`, generada desde `infra/ansible/roles/gateway/templates/nginx.conf.j2`. La copia de referencia está en `infra/nginx/nginx.conf`.
 * **Frontend:** `/var/www/html` (build de Vite publicado por Ansible).
 * **Rutas API:** se conserva el prefijo `/api/...` al reenviar; por eso `proxy_pass` no lleva barra final.
-* **Feedback:** `upstream feedback_backend` con el Nodo 2 como principal y el Nodo 4 como réplica; `proxy_next_upstream` reintenta ante error o timeout.
+* **Feedback:** `upstream feedback_backend` generado desde el grupo `feedback_nodes` (Nodo 2 y Nodo 4 en la actualidad); `proxy_next_upstream` reintenta ante error o timeout. Al añadir un host a `[replica]`, la plantilla lo incluye sin editar Nginx a mano.
 
 Validación:
 

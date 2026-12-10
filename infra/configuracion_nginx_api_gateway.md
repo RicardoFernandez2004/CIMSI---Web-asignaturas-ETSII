@@ -13,8 +13,12 @@ La configuración completa y canónica está en `infra/nginx/nginx.conf`. Ansibl
 
 ## Bloques relevantes
 
+> El upstream se genera desde el grupo `feedback_nodes` del inventario de
+> Ansible. El siguiente ejemplo muestra los dos nodos actuales; al añadir otro
+> host a `[replica]`, la plantilla lo incluye automáticamente.
+
 ```nginx
-# Balanceo de Feedback entre el Nodo 2 (principal) y el Nodo 4 (réplica)
+# Balanceo de Feedback entre los nodos del grupo feedback_nodes
 upstream feedback_backend {
     server 192.168.120.58:8003 max_fails=3 fail_timeout=10s;
     server 192.168.120.66:8003 max_fails=3 fail_timeout=10s;
