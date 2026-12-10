@@ -18,10 +18,11 @@ http {
     keepalive_timeout 65;
     client_max_body_size 10m;
 
+    # El upstream se genera a partir del inventario: cualquier nodo incluido
+    # en el grupo feedback_nodes (backend + replica) entra automáticamente.
     upstream feedback_backend {
-        server {{ backend_ip }}:{{ feedback_port }} max_fails=3 fail_timeout=10s;
-        server {{ replica_ip }}:{{ feedback_port }} max_fails=3 fail_timeout=10s;
-    }
+{% for host in groups['feedback_nodes'] %}        server {{ hostvars[host]['ansible_host'] }}:{{ feedback_port }} max_fails={{ nginx_feedback_max_fails }} fail_timeout={{ nginx_feedback_fail_timeout }};
+{% endfor %}    }
 
     server {
         listen 80 default_server;

@@ -7,7 +7,7 @@
     group: root
     mode: "0600"
 
-- name: Desplegar el microservicio de Feedback en el Nodo 4
+- name: Desplegar el microservicio de Feedback en cada nodo réplica
   ansible.builtin.command:
     cmd: docker compose --profile backend up -d --build feedback-service
     chdir: "{{ project_dir }}/infra"

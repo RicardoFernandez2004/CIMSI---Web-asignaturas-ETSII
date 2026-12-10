@@ -154,22 +154,17 @@
     port: "8001:8003"
     proto: tcp
     from_ip: "{{ gateway_ip }}"
-  when: inventory_hostname in ['mv2', 'mv4']
+  when: inventory_hostname in groups['feedback_nodes']
 
-- name: Permitir PostgreSQL desde el Nodo 2
+# Se recorre el grupo feedback_nodes para que cualquier réplica nueva tenga
+# acceso a las bases de datos sin editar reglas manualmente en la MV3.
+- name: Permitir PostgreSQL desde cada nodo de Feedback
   community.general.ufw:
     rule: allow
     port: "5432:5434"
     proto: tcp
-    from_ip: "{{ backend_ip }}"
-  when: inventory_hostname == 'mv3'
-
-- name: Permitir PostgreSQL desde el Nodo 4
-  community.general.ufw:
-    rule: allow
-    port: "5432:5434"
-    proto: tcp
-    from_ip: "{{ replica_ip }}"
+    from_ip: "{{ hostvars[item]['ansible_host'] }}"
+  loop: "{{ groups['feedback_nodes'] }}"
   when: inventory_hostname == 'mv3'
 
 - name: Activar UFW

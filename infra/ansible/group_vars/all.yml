@@ -23,6 +23,12 @@ auth_port: 8001
 academic_port: 8002
 feedback_port: 8003
 
+# Balanceo pasivo del upstream de Feedback. El listado de servidores se
+# obtiene de groups['feedback_nodes'] (backend + replica), por lo que un nodo
+# nuevo solo debe añadirse al inventario.
+nginx_feedback_max_fails: 3
+nginx_feedback_fail_timeout: 10s
+
 # Bases de datos
 db_user: cimsi_user
 auth_db_name: auth_db
